@@ -15,7 +15,7 @@ class ObservableState extends ServiceResourceProxy:
     latch_ = monitor.Latch
     super client handle
     (client_ as api.ObservableStateServiceClient).listen this
-    state_ = latch_.get
+    latch_.get
     latch_ = null
 
   size -> int:
@@ -38,14 +38,16 @@ class ObservableState extends ServiceResourceProxy:
 
   on-notified_ notification/any -> none:
     if notification is Map:
-      latch_.set notification.copy
+      // The first changes can arrive before the constructor continues, so the
+      // state must be set here.
+      state_ = notification.copy
+      latch_.set null
     else:
       key := notification[0]
       new := notification[1]
-      old := null
-      state_.update key --if-absent=(: new):
-        old = it  // Capture the old value.
-        new
+      old := state_.get key
+      if new == null: state_.remove key
+      else: state_[key] = new
       on-changed key --old=old --new=new
 
   on-changed key/string --old/any --new/any -> none:
